@@ -123,8 +123,8 @@ body:
   - type: dropdown
     id: map_data
     attributes:
-      label: Is the "Current map data" camera enabled?
-      description: "`camera.<name>_map_data`: the integration creates it disabled, and the interactive map needs it."
+      label: Is the "Current map data" camera entity enabled?
+      description: "`camera.<name>_map_data` (a camera entity, not a switch): dreame-vacuum creates it disabled in Home Assistant's entity settings, and the interactive vector map needs it enabled."
       options:
         - "Yes"
         - "No"
