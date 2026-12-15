@@ -59,6 +59,13 @@ export class DreameCardMap extends LitElement {
     rooms: { attribute: false },
     selected: { attribute: false },
     zones: { attribute: false },
+    lineTool: { attribute: false },
+    maxZones: { attribute: false },
+    zoneClass: { attribute: false },
+    lines: { attribute: false },
+    selectedLine: { attribute: false },
+    areas: { attribute: false },
+    line: { attribute: false },
     point: { attribute: false },
     extraRotation: { attribute: false },
     insetBottom: { attribute: false },
@@ -80,6 +87,17 @@ export class DreameCardMap extends LitElement {
   declare rooms: RoomInfo[];
   declare selected: number[];
   declare zones: Zone[];
+  /** Drag draws a line (split a room) and reports it with line-change, in mm. */
+  declare lineTool: boolean;
+  declare line?: [Point, Point];
+  /** Map editor: most zones that can be drawn, and a class for their colour. */
+  declare maxZones: number;
+  declare zoneClass: string;
+  /** Map editor: walls (mm) drawn on top, tapped with line-tap. */
+  declare lines: Zone[];
+  declare selectedLine?: number;
+  /** Map editor: read-only rectangles (mm) with a class, tapped with area-tap. */
+  declare areas: Array<{ zone: Zone; cls: string }>;
   declare point?: Point;
   declare extraRotation: number;
   /** Pixels at the bottom covered by the parent's overlays: the fitted map stays above them. */
@@ -110,6 +128,11 @@ export class DreameCardMap extends LitElement {
     this.rooms = [];
     this.selected = [];
     this.zones = [];
+    this.lineTool = false;
+    this.maxZones = MAX_ZONES;
+    this.zoneClass = "";
+    this.lines = [];
+    this.areas = [];
     this.extraRotation = 0;
     this.insetBottom = 0;
     this.showPath = true;
@@ -283,7 +306,7 @@ export class DreameCardMap extends LitElement {
         return;
       }
     }
-    const draw = this.mode === "zone" && this.zones.length < MAX_ZONES;
+    const draw = this.lineTool || (this.mode === "zone" && this.zones.length < this.maxZones);
     this._gesture = { kind: draw ? "draw" : "tap", start: p, last: p, moved: false };
   };
 
@@ -387,6 +410,10 @@ export class DreameCardMap extends LitElement {
     if (g.kind === "draw" && g.moved && this._draft) {
       const [a, b] = this._draft;
       this._draft = undefined;
+      if (this.lineTool) {
+        this._emit("line-change", { line: [contentToMm(this.model!, a[0], a[1]), contentToMm(this.model!, b[0], b[1])] });
+        return;
+      }
       const zone = zoneFromContent(this.model!, a, b);
       if (zone[2] - zone[0] >= 200 && zone[3] - zone[1] >= 200) {
         this._emit("zones-change", { zones: [...this.zones, zone] });
@@ -418,9 +445,36 @@ export class DreameCardMap extends LitElement {
       this._emit("point-change", { point: contentToMm(model, c[0], c[1]) });
       return;
     }
+    const lineAt = this._lineAt(screen);
+    if (lineAt >= 0) {
+      this._emit("line-tap", { index: lineAt });
+      return;
+    }
+    const mm = contentToMm(model, c[0], c[1]);
+    const area = this.areas.findIndex((a) => zoneAt([a.zone], mm) >= 0);
+    if (area >= 0) {
+      this._emit("area-tap", { index: area });
+      return;
+    }
     if (this.mode === "zone") return;
     const id = roomAt(model, c[0], c[1]);
     if (id !== undefined && !this.rooms.find((r) => r.id === id)?.hidden) this._emit("room-tap", { id });
+  }
+
+  /** Index of the wall within 14 px of a screen point, or -1. */
+  private _lineAt(screen: Vec): number {
+    let best = -1;
+    let bestDist = 14;
+    this.lines.forEach((l, i) => {
+      const a = this._toScreen(mmToContent(this.model!, l[0], l[1]));
+      const b = this._toScreen(mmToContent(this.model!, l[2], l[3]));
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((screen[0] - a[0]) * dx + (screen[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(screen[0] - a[0] - t * dx, screen[1] - a[1] - t * dy);
+      if (d < bestDist) [best, bestDist] = [i, d];
+    });
+    return best;
   }
 
   /** Dispatches a composed event to the card. */
@@ -563,6 +617,44 @@ export class DreameCardMap extends LitElement {
       fill-opacity: 0.18;
       stroke: var(--map-accent);
       stroke-width: 2;
+    }
+    .vwall.picked {
+      stroke: var(--map-accent);
+      stroke-width: 5;
+    }
+    .area {
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+      fill-opacity: 0.15;
+    }
+    .area.detected {
+      fill: var(--brown-color, #795548);
+      stroke: var(--brown-color, #795548);
+    }
+    .area.ignored {
+      fill: none;
+      stroke: var(--secondary-text-color);
+    }
+    .area.nogo,
+    .zone.nogo {
+      fill: var(--error-color, #db4437);
+      stroke: var(--error-color, #db4437);
+    }
+    .area.nomop,
+    .zone.nomop {
+      fill: var(--blue-color, #2196f3);
+      stroke: var(--blue-color, #2196f3);
+    }
+    .area.carpet,
+    .zone.carpet {
+      fill: var(--brown-color, #795548);
+      stroke: var(--brown-color, #795548);
+    }
+    .split-line {
+      stroke: var(--map-accent);
+      stroke-width: 3;
+      stroke-dasharray: 6 4;
+      stroke-linecap: round;
     }
     .zone.draft,
     .zone.editing {
@@ -731,7 +823,7 @@ export class DreameCardMap extends LitElement {
   /** Mirrors mode and interactivity to attributes, for CSS (touch-action, room opacity). */
   protected updated() {
     this.setAttribute("mode", this.mode);
-    this.toggleAttribute("interactive", this.mode === "zone" || this.mode === "spot" || this.mode === "goto" || this.zoomed);
+    this.toggleAttribute("interactive", this.lineTool || this.mode === "zone" || this.mode === "spot" || this.mode === "goto" || this.zoomed);
   }
 
   render() {
@@ -839,15 +931,24 @@ export class DreameCardMap extends LitElement {
 
   /** Picked zones (zone mode only) and the zone being drawn. */
   private _overlays(model: MapModel) {
+    const areas = this.areas.map((a) => svg`<polygon class="area ${a.cls}" vector-effect="non-scaling-stroke" points=${zoneToContent(model, a.zone).join(" ")}></polygon>`);
+    const walls = this.lines.map((l, i) => {
+      const [a, b] = [mmToContent(model, l[0], l[1]), mmToContent(model, l[2], l[3])];
+      return svg`<line class="vwall ${this.selectedLine === i ? "picked" : ""}" vector-effect="non-scaling-stroke" x1=${a[0]} y1=${a[1]} x2=${b[0]} y2=${b[1]}></line>`;
+    });
     const zones = this._shownZones.map(
-      (z, i) => svg`<polygon class="zone ${this._edit?.index === i ? "editing" : ""}" vector-effect="non-scaling-stroke" points=${zoneToContent(model, z).join(" ")}></polygon>`,
+      (z, i) => svg`<polygon class="zone ${this.zoneClass} ${this._edit?.index === i ? "editing" : ""}" vector-effect="non-scaling-stroke" points=${zoneToContent(model, z).join(" ")}></polygon>`,
     );
     let draft = svg``;
+    const line = this._draft ?? (this.line && this.line.map((q) => mmToContent(model, q[0], q[1])));
+    if (this.lineTool && line) {
+      return svg`${areas}${walls}<line class="split-line" vector-effect="non-scaling-stroke" x1=${line[0][0]} y1=${line[0][1]} x2=${line[1][0]} y2=${line[1][1]}></line>`;
+    }
     if (this._draft) {
       const z = zoneFromContent(model, this._draft[0], this._draft[1]);
       draft = svg`<polygon class="zone draft" vector-effect="non-scaling-stroke" points=${zoneToContent(model, z).join(" ")}></polygon>`;
     }
-    return svg`${zones}${draft}`;
+    return svg`${areas}${walls}${zones}${draft}`;
   }
 
   /** HTML overlays: room labels (names only where they fit), the picked point, and each zone's delete button and resize handle. */

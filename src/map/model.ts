@@ -481,10 +481,15 @@ export function readFurniture(attrs: Record<string, any> | undefined): Furniture
 
 /** Carpets from the map camera's `carpets` attribute, as polygons [x0, y0, ..., x3, y3] in mm. */
 export function readCarpets(attrs: Record<string, any> | undefined): number[][] {
-  const list = Array.isArray(attrs?.carpets) ? attrs!.carpets : [];
-  return list
-    .map((c: any) => [c.x0, c.y0, c.x1, c.y1, c.x2, c.y2, c.x3, c.y3].map(num))
-    .filter((p: number[]) => p.every(Number.isFinite));
+  const polys = (v: unknown): number[][] =>
+    (Array.isArray(v) ? v : [])
+      .map((c: any) => [c.x0, c.y0, c.x1, c.y1, c.x2, c.y2, c.x3, c.y3].map(num))
+      .filter((p: number[]) => p.every(Number.isFinite));
+  const box = (p: number[]) => [Math.min(p[0], p[2], p[4], p[6]), Math.min(p[1], p[3], p[5], p[7]), Math.max(p[0], p[2], p[4], p[6]), Math.max(p[1], p[3], p[5], p[7])];
+  const ignored = polys(attrs?.deleted_carpets).map(box);
+  // Detected carpets the user told the robot to ignore come back as deleted_carpets
+  const detected = polys(attrs?.detected_carpets).filter((p) => !ignored.some((b) => box(p).every((v, i) => Math.abs(v - b[i]) <= 20)));
+  return [...polys(attrs?.carpets), ...detected];
 }
 
 /** Obstacles from the map camera's `obstacles`, each with its photo from `obstacle_picture` ("<id>: ..." -> URL). */
