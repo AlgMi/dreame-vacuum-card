@@ -1578,6 +1578,31 @@ export const cardStyles = css`
   .dpad-btn.back {
     grid-area: 3 / 2;
   }
+  .edit-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ha-space-1, 4px);
+    margin: var(--ha-space-2, 8px) 0;
+  }
+  .edit-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ha-space-2, 8px);
+    min-height: 40px;
+  }
+  .edit-row > span {
+    flex: 1;
+  }
+  .edit-input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    border-radius: 8px;
+    background: transparent;
+    color: var(--primary-text-color);
+    font: inherit;
+  }
   .remote-toggle {
     width: 100%;
     margin-bottom: var(--ha-space-3, 12px);

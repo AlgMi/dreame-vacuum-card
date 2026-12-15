@@ -26,6 +26,7 @@ import { worldBox } from "./map/viewport";
 import { MAX_ZONES, roomColor, type RoomInfo } from "./map/map-view";
 import { numberInput, onKey, selectPill } from "./controls";
 import { HAS_POPOVER, Popover } from "./popover";
+import { MapEditor } from "./map-editor";
 import { buildDebugInfo, downloadJson } from "./debug";
 import { onStripPointerDown, onStripPointerMove, onStripPointerUp, onStripScroll, updateFade, wheelToHorizontal } from "./scroll";
 import { CONSUMABLES, consumablePart, maintenancePart, partText, uniqueParts } from "./consumables";
@@ -147,6 +148,7 @@ export class DreameCard extends LitElement implements SheetHost {
   remoteDir?: RemoteDir;
   remoteFast = false;
   remoteOn = false;
+  private _editor = new MapEditor(this);
   liveView?: HTMLElement & { hass?: HomeAssistant };
   private _remoteTimer?: number;
   /** Photo and details of the obstacle tapped on the map. */
@@ -196,7 +198,10 @@ export class DreameCard extends LitElement implements SheetHost {
   private _followFloor() {
     const floor = floorOf(this.vacuum);
     if (floor === undefined) return;
-    if (this._floor !== undefined && floor !== this._floor) this._clearSelection();
+    if (this._floor !== undefined && floor !== this._floor) {
+      this._clearSelection();
+      this._editor.close();
+    }
     this._floor = floor;
   }
 
@@ -524,8 +529,10 @@ export class DreameCard extends LitElement implements SheetHost {
   private async _call(domain: string, service: string, data: Record<string, unknown>) {
     try {
       await this._hass?.callService(domain, service, data);
+      return true;
     } catch (err: any) {
       this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: this.t("error.service", { msg: err?.message ?? String(err) }) }, bubbles: true, composed: true }));
+      return false;
     }
   }
 
@@ -565,6 +572,21 @@ export class DreameCard extends LitElement implements SheetHost {
     this._mode = mode;
     if (mode !== "spot" && mode !== "goto") this._point = undefined;
     this.requestUpdate();
+  }
+
+  /** The map editor needs the vector map and the integration's map services. */
+  private _canEditMap(): boolean {
+    const s = this._hass?.services?.[DOMAIN];
+    return this._model()?.kind === "vector" && !!s?.vacuum_merge_segments && !!s?.vacuum_set_restricted_zone;
+  }
+
+  get vacuumId(): string | undefined {
+    return this.res.vacuum;
+  }
+
+  /** A service call for the map editor: true when it went through, an error toast otherwise. */
+  call(domain: string, service: string, data: Record<string, unknown>) {
+    return this._call(domain, service, data);
   }
 
   /** Room tap on the map or on a chip: toggles it; in "whole home" it switches to rooms. */
@@ -705,9 +727,11 @@ export class DreameCard extends LitElement implements SheetHost {
         ${this._hidden("alerts") ? nothing : this._alerts()}
         ${this._hidden("status") ? nothing : this._status()}
         ${this._hidden("map") ? nothing : this._map()}
-        ${this._hidden("modes") ? nothing : this._modesBar()}
-        ${this._hidden("quick") ? nothing : this._quick()}
-        ${this._hidden("actions") ? nothing : this._actions()}
+        ${this._editor.tool
+          ? this._editor.bar()
+          : html`${this._hidden("modes") ? nothing : this._modesBar()}
+              ${this._hidden("quick") ? nothing : this._quick()}
+              ${this._hidden("actions") ? nothing : this._actions()}`}
         ${this._hidden("menu") ? nothing : this._menu()}
       </div>
       ${this._sheet ? nothing : this._selectMenu()}
@@ -877,24 +901,36 @@ export class DreameCard extends LitElement implements SheetHost {
         hint = this._zones.length >= MAX_ZONES ? this.t("map.max_zones", { n: MAX_ZONES }) : this.t(this._zones.length ? "hint.zone_edit" : "hint.zone");
       } else if (mode === "spot" && !this._point) hint = this.t("hint.spot");
       else if (mode === "goto" && !this._point) hint = this.t("hint.goto");
-      const strip = mode === "rooms" ? this._roomChips("map-rooms") : mode === "all" ? this._orderStrip() : nothing;
+      let strip = mode === "rooms" ? this._roomChips("map-rooms") : mode === "all" ? this._orderStrip() : nothing;
+      const ed = this._editor.tool ? this._editor.mapProps() : undefined;
+      if (ed) {
+        strip = nothing;
+        hint = ed.hint;
+      }
       const extras = this._mapExtras();
       return html`<div class="map-wrap">
           <dreame-card-map
             style=${size}
             .model=${model}
-            .mode=${mode}
+            .mode=${ed ? ed.mode : mode}
             .rooms=${this.rooms}
-            .selected=${this._selected}
-            .zones=${this._zones}
+            .selected=${ed ? ed.selected : this._selected}
+            .lineTool=${!!ed?.lineTool}
+            .line=${ed?.line}
+            .zones=${ed ? ed.zones : this._zones}
+            .maxZones=${ed ? 50 : MAX_ZONES}
+            .zoneClass=${ed?.zoneClass ?? ""}
+            .lines=${ed?.lines ?? NONE}
+            .selectedLine=${ed?.selectedLine}
+            .areas=${ed?.areas ?? NONE}
             .point=${this._point}
             .extraRotation=${cfg.rotate ?? 0}
             .insetBottom=${MAP_BOTTOM_BAND}
             .showPath=${cfg.show_path !== false}
-            .showRestrictions=${cfg.show_restrictions !== false}
+            .showRestrictions=${!ed?.hideRestrictions && cfg.show_restrictions !== false}
             .showLabels=${cfg.show_room_labels !== false}
             .furniture=${cfg.show_furniture === false ? NONE : extras.furniture}
-            .carpets=${cfg.show_furniture === false ? NONE : extras.carpets}
+            .carpets=${cfg.show_furniture === false || ed?.hideCarpets ? NONE : extras.carpets}
             .obstacles=${cfg.show_obstacles === false ? NONE : extras.obstacles}
             @obstacle-tap=${(e: CustomEvent) => this._obstaclePop.open(e.detail.id, e.detail.anchor, e.detail.keyboard)}
             .labels=${{
@@ -904,11 +940,14 @@ export class DreameCard extends LitElement implements SheetHost {
               deleteZone: this.t("map.delete_zone"),
               editZone: this.t("map.edit_zone"),
             }}
-            @room-tap=${(e: CustomEvent) => this._toggleRoom(e.detail.id)}
-            @zones-change=${(e: CustomEvent) => { this._zones = e.detail.zones; this.requestUpdate(); }}
+            @room-tap=${(e: CustomEvent) => (ed ? this._editor.onRoomTap(e.detail.id) : this._toggleRoom(e.detail.id))}
+            @line-change=${(e: CustomEvent) => this._editor.onLine(e.detail.line)}
+            @line-tap=${(e: CustomEvent) => this._editor.onLineTap(e.detail.index)}
+            @area-tap=${(e: CustomEvent) => this._editor.onAreaTap(e.detail.index)}
+            @zones-change=${(e: CustomEvent) => (ed ? this._editor.onZones(e.detail.zones) : ((this._zones = e.detail.zones), this.requestUpdate()))}
             @point-change=${(e: CustomEvent) => { this._point = e.detail.point; this.requestUpdate(); }}
           ></dreame-card-map>
-          ${this._targetTools("map-tools")}
+          ${ed ? nothing : this._targetTools("map-tools")}
           ${strip !== nothing ? strip : hint ? html`<div class="map-hint">${hint}</div>` : nothing}
         </div>
         ${model.kind === "image" ? html`<div class="map-note">${this.t("map.static_hint")}</div>` : nothing}`;
@@ -1158,6 +1197,11 @@ export class DreameCard extends LitElement implements SheetHost {
       ${this._hass?.services?.[DOMAIN]?.vacuum_remote_control_move_step
         ? html`<button class="button icon" ?disabled=${!online} aria-label=${this.t("sheet.remote")} title=${this.t("sheet.remote")} @click=${() => this._openSheet("remote")}>
             <ha-icon icon="mdi:gamepad-round-outline"></ha-icon>
+          </button>`
+        : nothing}
+      ${this._canEditMap()
+        ? html`<button class="button icon" ?disabled=${!online} aria-label=${this.t("edit.rooms")} title=${this.t("edit.rooms")} @click=${() => this._editor.open("merge")}>
+            <ha-icon icon="mdi:vector-square-edit"></ha-icon>
           </button>`
         : nothing}
     </div>`;
