@@ -81,6 +81,8 @@ export interface CardConfig {
   /** Obstacle markers with their photos (default true). */
   show_obstacles?: boolean;
   hide?: Section[];
+  /** Camera shown in the remote control while it is started. */
+  live_camera?: string;
 }
 
 /** Rectangle in robot millimetres: [x0, y0, x1, y1]. */

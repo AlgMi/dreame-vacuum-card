@@ -146,6 +146,8 @@ export class DreameCard extends LitElement implements SheetHost {
   private _options = new Popover(this, "select-menu");
   remoteDir?: RemoteDir;
   remoteFast = false;
+  remoteOn = false;
+  liveView?: HTMLElement & { hass?: HomeAssistant };
   private _remoteTimer?: number;
   /** Photo and details of the obstacle tapped on the map. */
   private _obstaclePop = new Popover(this, "obstacle-pop", 240);
@@ -180,6 +182,7 @@ export class DreameCard extends LitElement implements SheetHost {
     this._hass = hass;
     if (!this._config) return;
     if (!old || old.entities !== hass.entities || old.devices !== hass.devices) this.res = resolve(hass, this._config);
+    if (this.liveView) this.liveView.hass = hass;
     this._followFloor();
     this._dropSettledPending();
     this._syncMap();
@@ -240,7 +243,7 @@ export class DreameCard extends LitElement implements SheetHost {
   disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener("visibilitychange", this._onVisibility);
-    this._remoteHalt(true);
+    this.setRemoteOn(false);
     this._loader.dispose();
     this._imageLoading = undefined;
     for (const d of this._drafts.values()) window.clearTimeout(d.timer);
@@ -377,7 +380,7 @@ export class DreameCard extends LitElement implements SheetHost {
 
   /** Starts moving in a direction, repeating the move until remoteStop(). */
   remoteStart(dir: RemoteDir) {
-    if (this.remoteDir === dir) return;
+    if (!this.remoteOn || this.remoteDir === dir) return;
     this._remoteHalt(false);
     this.remoteDir = dir;
     const step = () => this._remoteSend(REMOTE_MOVES[dir](this.remoteFast));
@@ -389,6 +392,30 @@ export class DreameCard extends LitElement implements SheetHost {
   /** Stops the robot (one last move of zero). */
   remoteStop() {
     this._remoteHalt(true);
+  }
+
+  /** Starts or ends remote control; the live camera plays only while it is started. */
+  async setRemoteOn(on: boolean) {
+    if (!on) this._remoteHalt(true);
+    this.remoteOn = on;
+    this.liveView = undefined;
+    this.requestUpdate();
+    const camera = this._config?.live_camera;
+    if (!on || !camera) return;
+    const helpers = await (window as any).loadCardHelpers?.();
+    if (!helpers || !this.remoteOn || this.liveView) return;
+    const view = helpers.createCardElement({
+      type: "picture-entity",
+      entity: camera,
+      camera_view: "live",
+      show_name: false,
+      show_state: false,
+      tap_action: { action: "none" },
+      hold_action: { action: "none" },
+    });
+    view.hass = this._hass;
+    this.liveView = view;
+    this.requestUpdate();
   }
 
   setRemoteFast(fast: boolean) {
@@ -1163,7 +1190,7 @@ export class DreameCard extends LitElement implements SheetHost {
   /** Opens a sheet (dialog), closing any pending confirmation and open menu. */
   private _openSheet(name: SheetName) {
     this._options.close();
-    if (name !== "remote") this._remoteHalt(true);
+    if (name !== "remote") this.setRemoteOn(false);
     this._sheet = name;
     this.confirming = undefined;
     this.requestUpdate();
@@ -1172,7 +1199,7 @@ export class DreameCard extends LitElement implements SheetHost {
   /** Closes the sheet dialog (and its option menu). */
   private _closeSheet() {
     this._options.close();
-    this._remoteHalt(true);
+    this.setRemoteOn(false);
     this._sheet = undefined;
     this.confirming = undefined;
     this.requestUpdate();

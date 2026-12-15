@@ -45,6 +45,10 @@ export interface SheetHost extends Host {
   /** Remote control: the direction held now, and whether it goes fast. */
   remoteDir?: RemoteDir;
   remoteFast: boolean;
+  /** Remote control started: the pad works and the live camera, if any, plays. */
+  remoteOn: boolean;
+  liveView?: HTMLElement;
+  setRemoteOn(on: boolean): void;
   remoteStart(dir: RemoteDir): void;
   remoteStop(): void;
   setRemoteFast(fast: boolean): void;
@@ -525,6 +529,7 @@ export function remoteSheet(host: SheetHost) {
   const release = () => host.remoteStop();
   const button = (dir: RemoteDir, icon: string, label: StringKey) => html`<button
     class="dpad-btn ${dir} ${host.remoteDir === dir ? "active" : ""}"
+    ?disabled=${!host.remoteOn}
     aria-label=${host.t(label)}
     title=${host.t(label)}
     @pointerdown=${press(dir)}
@@ -536,6 +541,11 @@ export function remoteSheet(host: SheetHost) {
     @contextmenu=${(e: Event) => e.preventDefault()}
   ><ha-icon icon=${icon}></ha-icon></button>`;
   return html`
+    <button class="button primary remote-toggle" @click=${() => host.setRemoteOn(!host.remoteOn)}>
+      <ha-icon icon=${host.remoteOn ? "mdi:stop-circle-outline" : "mdi:play-circle-outline"}></ha-icon>
+      <span>${host.t(host.remoteOn ? "remote.end" : "remote.begin")}</span>
+    </button>
+    ${host.liveView ? html`<div class="live-view">${host.liveView}</div>` : nothing}
     <p class="note">${host.t("remote.hint")}</p>
     <div
       class="dpad"
@@ -547,7 +557,7 @@ export function remoteSheet(host: SheetHost) {
     >
       ${button("forward", "mdi:arrow-up-bold", "remote.forward")}
       ${button("left", "mdi:rotate-left", "remote.left")}
-      <button class="dpad-stop" aria-label=${host.t("remote.stop")} title=${host.t("remote.stop")} @click=${release}><ha-icon icon="mdi:stop"></ha-icon></button>
+      <button class="dpad-stop" ?disabled=${!host.remoteOn} aria-label=${host.t("remote.stop")} title=${host.t("remote.stop")} @click=${release}><ha-icon icon="mdi:stop"></ha-icon></button>
       ${button("right", "mdi:rotate-right", "remote.right")}
       ${button("back", "mdi:arrow-down-bold", "remote.back")}
     </div>

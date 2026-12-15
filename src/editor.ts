@@ -53,6 +53,7 @@ function schema(hass: HomeAssistant) {
         { name: "map_height", selector: { number: { min: 0, max: 1200, step: 10, mode: "box", unit_of_measurement: "px" } } },
       ],
     },
+    { name: "live_camera", selector: { entity: { domain: "camera" } } },
     {
       name: "hide",
       selector: { select: { multiple: true, mode: "list", options: SECTIONS.map((s) => ({ value: s, label: t(hass, `editor.section.${s}` as any) })) } },

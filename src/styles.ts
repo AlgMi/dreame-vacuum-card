@@ -1578,6 +1578,21 @@ export const cardStyles = css`
   .dpad-btn.back {
     grid-area: 3 / 2;
   }
+  .remote-toggle {
+    width: 100%;
+    margin-bottom: var(--ha-space-3, 12px);
+  }
+  .live-view {
+    border-radius: var(--ha-card-border-radius, 12px);
+    overflow: hidden;
+    background: #000;
+    min-height: 120px;
+    margin-bottom: var(--ha-space-3, 12px);
+  }
+  .dpad-btn:disabled,
+  .dpad-stop:disabled {
+    opacity: 0.4;
+  }
   .remote-row {
     display: flex;
     justify-content: center;
