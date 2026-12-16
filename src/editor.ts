@@ -44,6 +44,7 @@ function schema(hass: HomeAssistant) {
       title: t(hass, "editor.map_options"),
       icon: "mdi:map-outline",
       schema: [
+        { name: "map_style", selector: { select: { mode: "dropdown", options: ["vector", "image"].map((v) => ({ value: v, label: t(hass, `editor.map_style_${v}` as any) })) } } },
         { name: "show_room_labels", selector: { boolean: {} } },
         { name: "show_path", selector: { boolean: {} } },
         { name: "show_restrictions", selector: { boolean: {} } },
