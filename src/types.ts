@@ -73,6 +73,8 @@ export interface CardConfig {
   rotate?: 0 | 90 | 180 | 270;
   /** Map height in px; 0 or unset follows the map's own shape. */
   map_height?: number;
+  /** "vector" (default): drawn from the map data; "image": the integration's map picture. */
+  map_style?: "vector" | "image";
   show_path?: boolean;
   show_restrictions?: boolean;
   show_room_labels?: boolean;

@@ -210,7 +210,7 @@ export class DreameCard extends LitElement implements SheetHost {
     const hass = this._hass;
     if (!hass || !this._config) return;
     const mapData = this.st(this.eid("camera.map_data"));
-    const picture: string | undefined = hasValue(mapData) ? mapData.attributes.entity_picture : undefined;
+    const picture: string | undefined = hasValue(mapData) && this._config.map_style !== "image" ? mapData.attributes.entity_picture : undefined;
     const frame = this.mapCamera?.attributes.frame_id;
     const key = picture ? `${picture}#${frame ?? mapData?.last_updated ?? ""}` : undefined;
     const v = this.vacuum;
@@ -618,6 +618,7 @@ export class DreameCard extends LitElement implements SheetHost {
 
   /** True when the card should use the camera image (no usable vector map). */
   private _usesImage(): boolean {
+    if (this._config?.map_style === "image") return true;
     if (this._loader.map) return false;
     const mapData = this.st(this.eid("camera.map_data"));
     return !hasValue(mapData) || (!!this._loader.error && !this._loader.loading);
