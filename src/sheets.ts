@@ -119,13 +119,18 @@ const SETTINGS_GROUPS: Group[] = [
   ["group.obstacles", [
     "switch.obstacle_avoidance", "switch.ai_obstacle_detection", "switch.ai_furniture_detection", "switch.ai_pet_detection",
     "switch.ai_fluid_detection", "switch.fuzzy_obstacle_detection", "switch.collision_avoidance", "switch.stain_avoidance",
+    "select.stain_recognition", "switch.active_light_enhanced_detection",
     "switch.pet_focused_detection", "switch.intelligent_recognition", "switch.ai_obstacle_picture", "switch.ai_obstacle_image_upload",
-    "switch.pet_picture", "switch.obstacle_crossing", "switch.active_suspension_crossing", "select.auto_lds_coverage",
+    "switch.pet_picture", "switch.obstacle_crossing", "select.obstacle_crossing", "switch.clearance_leg_obstacle_crossing",
+    "switch.active_suspension_crossing", "select.auto_lds_coverage",
     "switch.fill_light", "switch.camera_light_brightness_auto", "number.camera_light_brightness",
   ]],
-  ["group.charging", ["select.battery_charge_level", "switch.resume_cleaning", "switch.off_peak_charging", "time.off_peak_charging_start", "time.off_peak_charging_end"]],
+  ["group.charging", ["select.battery_charge_level", "switch.power_saving", "switch.resume_cleaning", "switch.off_peak_charging", "time.off_peak_charging_start", "time.off_peak_charging_end"]],
   ["group.dnd", ["switch.dnd", "time.dnd_start", "time.dnd_end", "switch.dnd_disable_auto_empty", "switch.dnd_disable_resume_cleaning", "switch.dnd_reduce_volume"]],
-  ["group.voice", ["number.volume", "switch.voice_assistant", "select.voice_assistant_language", "switch.streaming_voice_prompt", "switch.ring_light_always_on"]],
+  ["group.voice", [
+    "number.volume", "switch.voice_assistant", "switch.disable_voice_wake_up", "select.voice_assistant_language",
+    "switch.streaming_voice_prompt", "select.streaming_voice_prompt", "switch.minimal_voice_prompts", "switch.ring_light_always_on",
+  ]],
   ["group.map", ["select.selected_map", "select.map_rotation", "switch.multi_floor_map", "button.start_fast_mapping", "button.start_mapping", "button.backup_saved_map", "button.reload_shortcuts"]],
   ["group.system", ["switch.child_lock", "switch.human_follow", "switch.lds_state", "button.clear_warning"]],
 ];
