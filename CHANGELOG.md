@@ -2,10 +2,13 @@
 
 Every release of Dreame Card, newest first. Each one is also published as a [GitHub release](https://github.com/fabioscarparo/dreame-vacuum-card/releases) with the bundle attached.
 
-## [Unreleased]
+## [0.1.8] - 2026-12-17
 
 ### Fixes
 - **Settings from dreame-vacuum 2.0.4**: the new obstacle crossing, stain recognition, voice and power saving settings showed up under *Other*. They now sit in the *Obstacles and AI*, *Voice and lights* and *Charging* groups, next to the settings they replace on newer robots.
+
+### Documentation
+- The bug report form says that *Current map data* is a camera entity, not a switch, to enable in Home Assistant's entity settings.
 
 ## [0.1.7] - 2026-12-11
 
@@ -94,7 +97,7 @@ First release of **Dreame Vacuum Card**, a native-style Home Assistant dashboard
 - `Tasshack/dreame-vacuum` integration
 - Enable `camera.<name>_map_data` (*Current map data*) for the interactive vector map
 
-[Unreleased]: https://github.com/fabioscarparo/dreame-vacuum-card/compare/v0.1.7...HEAD
+[0.1.8]: https://github.com/fabioscarparo/dreame-vacuum-card/releases/tag/v0.1.8
 [0.1.7]: https://github.com/fabioscarparo/dreame-vacuum-card/releases/tag/v0.1.7
 [0.1.6]: https://github.com/fabioscarparo/dreame-vacuum-card/releases/tag/v0.1.6
 [0.1.5]: https://github.com/fabioscarparo/dreame-vacuum-card/releases/tag/v0.1.5
