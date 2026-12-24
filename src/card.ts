@@ -148,6 +148,10 @@ export class DreameCard extends LitElement implements SheetHost {
   remoteFast = false;
   remoteOn = false;
   liveView?: HTMLElement & { hass?: HomeAssistant };
+  listening = false;
+  talking = false;
+  private _talk?: { rec?: MediaRecorder; parts: Blob[]; send?: boolean; timer?: number };
+  private _listenTimer?: number;
   private _remoteTimer?: number;
   /** Photo and details of the obstacle tapped on the map. */
   private _obstaclePop = new Popover(this, "obstacle-pop", 240);
@@ -396,7 +400,11 @@ export class DreameCard extends LitElement implements SheetHost {
 
   /** Starts or ends remote control; the live camera plays only while it is started. */
   async setRemoteOn(on: boolean) {
-    if (!on) this._remoteHalt(true);
+    if (!on) {
+      this._remoteHalt(true);
+      this._talkEnd(false);
+      if (this.listening) this.setListening(false);
+    }
     this.remoteOn = on;
     this.liveView = undefined;
     this.requestUpdate();
@@ -416,6 +424,100 @@ export class DreameCard extends LitElement implements SheetHost {
     view.hass = this._hass;
     this.liveView = view;
     this.requestUpdate();
+  }
+
+  /** The mova-local package's rest_commands, which reach the robot's microphone and speaker. */
+  get audioReady() {
+    const rc = this._hass?.services?.rest_command;
+    return !!rc?.mova_listen && !!rc?.mova_talk;
+  }
+
+  private _notify(message: string) {
+    this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true }));
+  }
+
+  /** A rest_command with its response; never throws. */
+  private async _rest(name: string, data: Record<string, unknown>): Promise<{ ok: boolean; body: any }> {
+    try {
+      const r: any = await this._hass!.callService("rest_command", name, data, undefined, false, true);
+      let body = r?.response?.content;
+      if (typeof body === "string") try { body = JSON.parse(body); } catch { body = null; }
+      return { ok: r?.response?.status === 200, body: body ?? {} };
+    } catch {
+      return { ok: false, body: {} };
+    }
+  }
+
+  /** Mutes the live camera's video, found inside the picture-entity card's shadow roots. */
+  private _muteLive(muted: boolean) {
+    const queue: Array<Element | ShadowRoot> = this.liveView ? [this.liveView] : [];
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (n instanceof HTMLVideoElement) n.muted = muted;
+      queue.push(...Array.from(n.children), ...((n as Element).shadowRoot ? [(n as Element).shadowRoot!] : []));
+    }
+  }
+
+  /** Robot sound on or off: unmutes the video and opens the robot's microphone (closed again after 10 min by mova-local). */
+  async setListening(on: boolean) {
+    this.listening = on;
+    window.clearTimeout(this._listenTimer);
+    this._muteLive(!on || this.talking);
+    this.requestUpdate();
+    const r = await this._rest("mova_listen", { on });
+    if (!on || !this.listening) return;
+    if (r.ok && r.body?.listening !== false) {
+      this._listenTimer = window.setTimeout(() => this.setListening(false), 590000);
+      return;
+    }
+    this.listening = false;
+    this._muteLive(true);
+    this.requestUpdate();
+    this._notify(this.t("remote.no_sound"));
+  }
+
+  /** Tap to record, tap again to send (at most 15 s, which mova-local plays). */
+  toggleTalk() {
+    if (this.talking) return this._talkEnd(true);
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return this._notify(this.t(window.isSecureContext ? "remote.not_played" : "remote.https"));
+    const t: { rec?: MediaRecorder; parts: Blob[]; send?: boolean; timer?: number } = { parts: [] };
+    this._talk = t;
+    this.talking = true;
+    this._muteLive(true); // the phone must not record the robot
+    this.requestUpdate();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      const off = () => stream.getTracks().forEach((x) => x.stop());
+      if (this._talk !== t) return off();
+      const rec = (t.rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }));
+      rec.ondataavailable = (e) => e.data?.size && t.parts.push(e.data);
+      rec.onstop = () => { off(); if (t.send) void this._sendTalk(new Blob(t.parts, { type: rec.mimeType || "audio/mp4" })); };
+      rec.start(500);
+      this._notify(this.t("remote.recording"));
+      t.timer = window.setTimeout(() => this._talkEnd(true), 15000);
+    }).catch(() => {
+      if (this._talk !== t) return;
+      this._talkEnd(false);
+      this._notify(this.t("remote.no_mic"));
+    });
+  }
+
+  private _talkEnd(send: boolean) {
+    const t = this._talk;
+    if (!t) return;
+    this._talk = undefined;
+    this.talking = false;
+    window.clearTimeout(t.timer);
+    t.send = send;
+    this._muteLive(!this.listening);
+    this.requestUpdate();
+    try { if (t.rec && t.rec.state !== "inactive") t.rec.stop(); } catch { /* already stopped */ }
+  }
+
+  private async _sendTalk(blob: Blob) {
+    if (blob.size < 200 || blob.size > 180000) return this._notify(this.t("remote.not_played")); // as base64 it must stay under Home Assistant's template limit
+    const audio = await new Promise<string>((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = () => ok(""); f.readAsDataURL(blob); });
+    const r = audio ? await this._rest("mova_talk", { audio, mime: blob.type }) : { ok: false };
+    this._notify(this.t(r.ok ? "remote.played" : "remote.not_played"));
   }
 
   setRemoteFast(fast: boolean) {

@@ -45,7 +45,7 @@ export interface HomeAssistant {
   user?: { is_admin?: boolean; name?: string };
   /** Services by domain, as Home Assistant describes them (only the names are read). */
   services?: Record<string, Record<string, unknown>>;
-  callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
+  callService(domain: string, service: string, data?: Record<string, unknown>, target?: unknown, notifyOnError?: boolean, returnResponse?: boolean): Promise<unknown>;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   hassUrl?(path?: string): string;

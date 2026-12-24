@@ -49,6 +49,12 @@ export interface SheetHost extends Host {
   remoteOn: boolean;
   liveView?: HTMLElement;
   setRemoteOn(on: boolean): void;
+  /** Robot sound and talk in the live camera, through rest_command.mova_listen and mova_talk. */
+  audioReady: boolean;
+  listening: boolean;
+  talking: boolean;
+  setListening(on: boolean): void;
+  toggleTalk(): void;
   remoteStart(dir: RemoteDir): void;
   remoteStop(): void;
   setRemoteFast(fast: boolean): void;
@@ -546,6 +552,16 @@ export function remoteSheet(host: SheetHost) {
       <span>${host.t(host.remoteOn ? "remote.end" : "remote.begin")}</span>
     </button>
     ${host.liveView ? html`<div class="live-view">${host.liveView}</div>` : nothing}
+    ${host.liveView && host.audioReady
+      ? html`<div class="remote-row">
+          <button class="chip" aria-pressed=${host.listening ? "true" : "false"} @click=${() => host.setListening(!host.listening)}>
+            <ha-icon icon=${host.listening ? "mdi:volume-high" : "mdi:volume-off"}></ha-icon><span>${host.t("remote.sound")}</span>
+          </button>
+          <button class="chip" aria-pressed=${host.talking ? "true" : "false"} @click=${() => host.toggleTalk()}>
+            <ha-icon icon=${host.talking ? "mdi:send" : "mdi:microphone"}></ha-icon><span>${host.t("remote.talk")}</span>
+          </button>
+        </div>`
+      : nothing}
     <p class="note">${host.t("remote.hint")}</p>
     <div
       class="dpad"
