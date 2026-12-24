@@ -43,6 +43,7 @@ A native-feeling [Home Assistant](https://www.home-assistant.io/) dashboard card
 - **All cleaning modes** in one place: whole home, ordered room selection (tap rooms in the sequence you want), custom zones (draw up to 5 rectangles; drag to move, resize via corner handle or arrow keys in 100 mm steps, or delete), spot cleaning, and go-to, with **1 to 3 passes**.
 - **Context-aware quick settings** right on the card (CleanGenius, cleaning mode, suction, wetness/humidity, mop pressure, route). Only settings active in the current mode are shown, updating dynamically as the robot switches state.
 - **Hold-to-drive remote control** supporting touch, mouse, and keyboard arrow keys at normal or fast speed. Release to stop immediately.
+- **Live video, robot sound and talk** in the remote control, with `live_camera` set. Sound and talk need the `rest_command`s `mova_listen` and `mova_talk` from mova-local-ha's [`docs/ha/mova_drive_audio.yaml`](https://github.com/JustAnotherPU/mova-local-ha/blob/main/docs/ha/mova_drive_audio.yaml) package. Without them the two buttons are hidden. Browsers allow the microphone only on an https address.
 - **Actionable alerts** surfacing robot errors (with one-tap *Clear warning*), low water, tank and dust-bag states, maintenance reminders, depleting consumables, and offline status.
 
 ### Deep Control Sheets
@@ -216,6 +217,7 @@ hide: []
 | `show_obstacles` | `boolean` | `true` | Render interactive obstacle markers with photo popovers. |
 | `rotate` | `0`, `90`, `180`, `270` | `0` | Additional clockwise map rotation (in degrees) on top of the robot's map rotation. |
 | `map_height` | `number` | `0` | Fixed map height in pixels (the visual editor offers `0` to `1200`). `0` adapts automatically to the map's aspect ratio. |
+| `live_camera` | `string` | *none* | `camera.*` entity shown in the remote control after Start. Robot sound and talk also need the `mova_listen` and `mova_talk` rest_commands (see Highlights). |
 | `hide` | `string[]` | `[]` | Sections to hide: `header`, `alerts`, `status`, `map`, `modes`, `quick`, `actions`, `menu`. |
 
 ## Tile Card Features
@@ -264,6 +266,7 @@ The card invokes only standard, documented Home Assistant and `dreame_vacuum` se
 | `vacuum` | `start`, `pause`, `stop`, `return_to_base`, `locate` |
 | Standard controls | `select.select_option`, `switch.turn_on`, `switch.turn_off`, `number.set_value`, `button.press`, `time.set_value` |
 | `dreame_vacuum` | `vacuum_clean_segment`, `vacuum_clean_zone`, `vacuum_clean_spot`, `vacuum_goto`, `vacuum_start_shortcut`, `vacuum_remote_control_move_step` |
+| `rest_command` | `mova_listen`, `mova_talk` (only for robot sound and talk) |
 
 ## Troubleshooting & Bug Reports
 
